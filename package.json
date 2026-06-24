@@ -1,7 +1,7 @@
 {
   "name": "sudoku-neon",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2-alpha.1",
   "main": "main.cjs",
   "scripts": {
     "dev": "npx tsc src/game/gameState.ts --outDir src/game/dist --module commonjs --target es2022 --moduleResolution node --noEmit false --esModuleInterop --ignoreConfig --ignoreDeprecations 6.0 && concurrently \"node server.cjs\" \"vite\"",
