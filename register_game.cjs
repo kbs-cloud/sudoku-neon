@@ -15,8 +15,11 @@ const db = new sqlite3.Database(dbPath, (err) => {
 db.serialize(() => {
   // 1. Register Sudoku Neon Application
   const appId = 'sudoku-neon';
-  
-  db.get('SELECT id FROM apps WHERE id = ?', [appId], (err, row) => {
+  const isProd = process.env.DEPLOY_ENV === 'production';
+  const devUrl = 'http://localhost:28007';
+  const prodUrl = 'https://mysudoku.org';
+
+  db.get('SELECT id, prod_url FROM apps WHERE id = ?', [appId], (err, row) => {
     if (err) {
       console.error('Error querying apps table:', err.message);
       process.exit(1);
@@ -44,8 +47,7 @@ db.serialize(() => {
         graphics: "Integrated Graphics",
         storage: "50 MB available space"
       }),
-      prod_url: "https://mysudoku.org",
-      dev_url: "http://localhost:19007",
+      dev_url: devUrl,
       github_url: "https://github.com/kbs-cloud/sudoku-neon",
       download_url: "https://github.com/kbs-cloud/sudoku-neon/releases",
       cover_image: "/sudoku_neon_cover.png",
@@ -55,6 +57,10 @@ db.serialize(() => {
       app_token: "sudoku_neon_token_dev_777",
       updated_at: now
     };
+
+    if (isProd) {
+      appData.prod_url = prodUrl;
+    }
 
     if (row) {
       console.log(`Application "${appId}" is already registered in the Hub. Updating record...`);
@@ -72,6 +78,9 @@ db.serialize(() => {
     } else {
       console.log(`Registering application "${appId}"...`);
       const insertData = { id: appId, ...appData, created_at: now };
+      if (!isProd) {
+        insertData.prod_url = null;
+      }
       const fields = Object.keys(insertData);
       const placeholders = fields.map(() => '?').join(', ');
       const sql = `INSERT INTO apps (${fields.join(', ')}) VALUES (${placeholders})`;
