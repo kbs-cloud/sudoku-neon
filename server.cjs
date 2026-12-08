@@ -222,8 +222,9 @@ app.get('/api/auth/callback', async (req, res) => {
         const sessionId = crypto.randomBytes(32).toString('hex');
         const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
         const csrfToken = crypto.randomBytes(24).toString('hex');
+        const oldSessionId = req.cookies['session_id'];
 
-        db.run(
+        const insertSession = () => db.run(
           'INSERT INTO sessions (id, email, expires_at, csrf_token) VALUES (?, ?, ?, ?)',
           [sessionId, email, expiresAt, csrfToken],
           (sessionErr) => {
@@ -275,6 +276,12 @@ app.get('/api/auth/callback', async (req, res) => {
             res.redirect('/');
           }
         );
+
+        if (oldSessionId) {
+          db.run('DELETE FROM sessions WHERE id = ?', [oldSessionId], insertSession);
+        } else {
+          insertSession();
+        }
       };
 
       if (user) {
@@ -317,8 +324,8 @@ app.post('/api/logout', (req, res) => {
   if (sessionId) {
     db.run('DELETE FROM sessions WHERE id = ?', [sessionId]);
   }
-  res.clearCookie('session_id');
-  res.clearCookie('csrf_token');
+  res.clearCookie('session_id', { path: '/' });
+  res.clearCookie('csrf_token', { path: '/' });
   res.status(200).json({ success: true, message: 'Logged out successfully.' });
 });
 
@@ -665,14 +672,111 @@ app.post('/api/sync', validateCSRF, (req, res) => {
   });
 });
 
+// Helper to render custom 404 HTML page for missing resources
+function send404Page(req, res) {
+  res.status(404).send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>404 - Page Not Found | Sudoku Neon</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #0b0f19;
+      color: #f3f4f6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      padding: 48px 36px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #818cf8;
+      background: rgba(99, 102, 241, 0.15);
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      padding: 4px 12px;
+      border-radius: 9999px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: 28px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 12px;
+    }
+    p {
+      color: #9ca3af;
+      font-size: 15px;
+      line-height: 1.6;
+      margin-bottom: 28px;
+    }
+    code {
+      background: #1f2937;
+      color: #f43f5e;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 14px;
+      font-family: monospace;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 15px;
+      padding: 12px 24px;
+      border-radius: 10px;
+      text-decoration: none;
+      box-shadow: 0 4px 14px 0 rgba(79, 70, 229, 0.4);
+      transition: all 0.2s ease;
+    }
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px 0 rgba(79, 70, 229, 0.6);
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">404 Error</div>
+    <h1>Page Not Found</h1>
+    <p>The page <code>${req.path}</code> is no longer hosted or has been moved.</p>
+    <a href="/" class="btn">Return to Homepage</a>
+  </div>
+</body>
+</html>`);
+}
+
 // Serve frontend build output assets statically in production
 app.use(express.static(path.join(__dirname, 'dist')));
 
 app.get('*splat', (req, res, next) => {
+  if (req.path === '/' || req.path === '/index.html') {
+    return res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+  }
   if (req.path.startsWith('/api')) {
     return next();
   }
-  res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+  send404Page(req, res);
 });
 
 // Start Express server

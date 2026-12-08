@@ -10,7 +10,8 @@ import { SSOLoginPanel } from './shared/auth/SSOLoginPanel';
 import { authService } from './services/authService';
 import { syncService } from './services/syncService';
 import { isOnlineMode } from './services/api';
-import { redirectToSSO, startSSOBackgroundCheck, getHubUrl } from './shared/auth/sso-helper';
+import { redirectToSSO, startSSOBackgroundCheck, getHubUrl, markLocalSignOut } from './shared/auth/sso-helper';
+import { KBSAccountMenu } from './shared/auth/KBSAccountMenu';
 import { HomeScreen } from './components/HomeScreen';
 import { GameScreen } from './components/GameScreen';
 
@@ -231,6 +232,7 @@ export const App: React.FC = () => {
 
   const handleLogout = async () => {
     await authService.logoutUser();
+    markLocalSignOut('sudoku-neon');
     setUser(null);
   };
 
@@ -415,10 +417,12 @@ export const App: React.FC = () => {
                 <span>HUB DIRECTORY</span>
               </button>
               {playOnline && user ? (
-                <button className="header-btn logout" onClick={handleLogout}>
-                  <LogOut size={14} />
-                  <span>DISCONNECT</span>
-                </button>
+                <KBSAccountMenu
+                  clientId="sudoku-neon"
+                  user={user}
+                  onLocalLogout={handleLogout}
+                  themeColor="#00f0ff"
+                />
               ) : (
                 <button className="header-btn" onClick={() => handlePlayOfflineChange(false)}>
                   <span>CONNECT ONLINE</span>
